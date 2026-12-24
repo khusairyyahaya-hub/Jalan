@@ -1,0 +1,38 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.jalan.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.jalan.app"
+        minSdk 24
+        targetSdk 35
+        versionCode((System.getenv("JALAN_BUILD") ?: "1") as int)
+        versionName "1." + (System.getenv("JALAN_BUILD") ?: "1")
+    }
+
+    signingConfigs {
+        jalan {
+            storeFile file("jalan-debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.jalan }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.jalan
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
