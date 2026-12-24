@@ -1255,6 +1255,43 @@ function updateRecenter() {
 map.on("zoomend moveend", updateRecenter);
 setInterval(updateRecenter, 600);
 
+/* toll rates (class 1 car), from jalan-toll data 2026-12-24. Sources: operators, PLUS calculator, news; see README. */
+const TOLLDB = {"v":"2026-12-24","open":[["LDP",["penchala"],2.1,"confirmed"],["LDP",["petaling jaya","pjs","petaling jaya"],2.1,"confirmed"],["LDP",["puchong barat"],2.1,"confirmed"],["LDP",["puchong selatan"],2.1,"confirmed"],["SPRINT",["damansara link","damansara link"],2.0,"confirmed"],["SPRINT",["kerinchi link","kerinchi","pantai"],2.5,"confirmed"],["SPRINT",["penchala link","bukit kiara","penchala link"],3.0,"confirmed"],["KESAS",["awan besar east"],2.0,"confirmed"],["KESAS",["awan besar west"],2.0,"confirmed"],["KESAS",["sunway"],2.0,"confirmed"],["KESAS",["kemuning"],2.0,"confirmed"],["NPE",["pantai dalam"],2.3,"confirmed"],["NPE",["pjs 5","pjs 5","pjs5"],2.3,"confirmed"],["NPE",["pjs 2","pjs 2","pjs2"],1.0,"single_source"],["GCE",["lagong"],1.75,"partial"],["GCE",["elmina"],1.75,"partial"],["GCE",["bukit jelutong"],1.75,"partial"],["DUKE",["ayer panas"],2.5,"confirmed"],["DUKE",["sentul pasar"],2.5,"confirmed"],["DUKE",["batu","batu","kampung batu"],2.5,"confirmed"],["DUKE",["segambut","segambut"],2.5,"single_source"],["AKLEH",["dato' keramat","keramat","dato keramat"],2.13,"partial"],["SMART",["smart tunnel","smart"],3.0,"partial"],["MEX",["salak selatan"],2.0,"confirmed"],["MEX",["seri kembangan"],2.2,"confirmed"],["MEX",["putrajaya utama","putrajaya utama"],3.5,"confirmed"],["BESRAYA",["mines","mines","mines selatan","mines utara"],1.85,"partial"],["BESRAYA",["loke yew"],1.85,"partial"],["KLK",["gombak"],6.0,"partial"],["KLK",["bentong"],3.5,"partial"],["PB1",["penang bridge","jambatan pulau pinang","penang bridge","perai"],5.74,"confirmed"],["PB2",["second penang bridge","jambatan sultan abdul halim muadzam shah","batu kawan","jk2pp"],7.0,"single_source"]],"plus":["Jalan Duta","Putrajaya","Lembah Beringin","Bukit Beruntung","Rawang","Sungai Buloh","Rawang Selatan","Hospital Sungai Buloh","Sungai Buaya","Kota Damansara","Damansara","Subang","Setia Alam","Bukit Raja","Sungai Besi","UPM","Kajang","Bangi","Southville","Putra Mahkota","Shah Alam","Ebor Utara","Ebor Selatan","Seafield","USJ","Putra Height","Bandar Saujana Putra","Bandar Gamuda Cove","Bandar Serenia","Bukit Tagar","KLIA","Tangkak","Pagoh","Bukit Gambir","Yong Peng Utara","Yong Peng Selatan","Ayer Hitam","Machap","Simpang Renggam","Sedenak","Kulai","Skudai","Senai Utara","Kempas","Bangunan Sultan Iskandar","Tanjung Kupang","Lima Kedai","Perling","Jitra","Hutan Kampong","Alor Setar Utara","Alor Setar Selatan","Pendang","Gurun","Sungai Petani Utara","Sungai Petani Selatan","Bandar Baharu","Simpang Ampat","Ayer Keroh","Jasin","Bandar Ainsdale","Seremban","Port Dickson Utara","Port Dickson Selatan","Senawang","Pedas Linggi","Mambau","Bandar Baru Nilai","Lukut","Alor Pongsu","Bukit Merah","Taiping Utara","Changkat Jering","Kuala Kangsar","Ipoh Utara","Ipoh Selatan","Simpang Pulai","Gopeng","Tapah","Bidor","Sungkai","Slim River","Tanjung Malim","Behrang","Bertam","Sungai Dua","Juru","Bukit Tambun Utara","Bukit Tambun Selatan","Bandar Cassia","Kubang Semang","Lunas","Jawi"],"fares":{"Jalan Duta|Juru":35.51,"Jalan Duta|Jitra":47.48,"Jalan Duta|Ipoh Selatan":21.73,"Jalan Duta|Tapah":15.91,"Damansara|Tapah":15.74,"Damansara|Juru":35.26,"Sungai Besi|Ayer Keroh":12.87,"Sungai Besi|Skudai":33.21,"Sungai Besi|Tanjung Kupang":42.21,"Sungai Besi|Seremban":5.25,"Shah Alam|KLIA":5.08,"Shah Alam|Bukit Raja":1.31,"Jalan Duta|Tanjung Malim":7.79,"Jalan Duta|Gopeng":19.27,"Jalan Duta|Kuala Kangsar":24.6,"Jalan Duta|Taiping Utara":28.78,"Jalan Duta|Bertam":36.82,"Jalan Duta|Sungai Petani Utara":39.2,"Jalan Duta|Alor Setar Utara":45.51,"Sungai Besi|Alor Setar Utara":54.2,"Sungai Besi|Tangkak":15.83,"Sungai Besi|Pagoh":18.94,"Sungai Besi|Ayer Hitam":25.91,"Sungai Besi|Kempas":34.93,"Sungai Besi|Bangunan Sultan Iskandar":37.3,"Sungai Besi|Senawang":6.07,"Sungai Besi|Simpang Ampat":10.5}};
+function tollNorm(s) {
+  return (s || "").toLowerCase().replace(/[’'`]/g, "").replace(/\b(plaza|tol|toll|plz|r&r)\b/g, " ")
+    .replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function tollMatch(name) {
+  const n = tollNorm(name);
+  if (!n) return null;
+  for (const o of TOLLDB.open) for (const a of o[1]) {
+    const an = tollNorm(a);
+    if (n === an || (an.length > 4 && (" " + n + " ").indexOf(" " + an + " ") >= 0)) return { type: "open", hw: o[0], price: o[2], status: o[3] };
+  }
+  const n2 = n.replace(/\b(u|n)$/, "utara").replace(/\b(s)$/, "selatan");
+  for (const p of TOLLDB.plus) {
+    const pn = tollNorm(p);
+    if (n2 === pn || n === pn) return { type: "plus", name: p };
+  }
+  return null;
+}
+function tollFare(a, b) {
+  const f = TOLLDB.fares;
+  return f[a + "|" + b] != null ? f[a + "|" + b] : (f[b + "|" + a] != null ? f[b + "|" + a] : null);
+}
+// Give each plaza on the route a price from TOLLDB. Closed PLUS plazas pair up: entry (RM0) then exit (whole fare).
+function tollAutoPrices(groups) {
+  let entry = null;
+  return groups.map(g => {
+    const m = tollMatch(g.name);
+    if (!m) return null;
+    if (m.type === "open") return { price: m.price, note: "Jalan data (" + m.hw + ")" };
+    if (!entry) { entry = m.name; return { price: 0, note: "PLUS entry: pay at exit" }; }
+    const fare = tollFare(entry, m.name), from = entry; entry = null;
+    return fare != null ? { price: fare, note: "PLUS " + from + " to " + m.name } : { price: null, note: "PLUS " + from + " to " + m.name + ": fare not in Jalan data yet" };
+  });
+}
+
 /* tolls */
 function loadToll() { try { return JSON.parse(localStorage.getItem("jalan.toll") || "{}"); } catch (e) { return {}; } }
 function saveToll(o) { try { localStorage.setItem("jalan.toll", JSON.stringify(o)); } catch (e) {} }
@@ -1269,7 +1306,7 @@ function updTollTotal() {
   const t = tollTotal();
   e.innerHTML = "<b>" + tolls.length + " toll plaza" + (tolls.length > 1 ? "s" : "") +
     (t > 0 ? " · about RM" + t.toFixed(2) : "") + "</b><small>" +
-    (t > 0 ? "Based on prices you entered" : "Enter prices to see total") +
+    (t > 0 ? "Class 1 car. From Jalan toll data and prices you entered" : "Enter prices to see total") +
     (tollKm > 0 ? ". ~" + tollKm.toFixed(1) + " km on toll roads." : "") + "</small>";
 }
 function renderTolls(msg) {
@@ -1291,14 +1328,15 @@ function renderTolls(msg) {
   tolls.forEach((t, i) => {
     const d = document.createElement("div");
     d.className = "pc";
-    d.innerHTML = "<b></b><small>Plaza " + (i + 1) + " of " + tolls.length +
+    d.innerHTML = "<b></b><small>Plaza " + (i + 1) + " of " + tolls.length + (t.note ? " · <span class=\"tn\"></span>" : "") +
       '</small><div class="pb"><input type="number" inputmode="decimal" min="0" step="0.05" placeholder="Price (RM)" aria-label="Toll price"></div>';
     d.querySelector("b").textContent = t.name || "Toll plaza";
+    if (t.note) d.querySelector(".tn").textContent = t.note;
     const inp = d.querySelector("input");
     if (t.price != null) inp.value = t.price;
     inp.oninput = () => {
       const v = parseFloat(inp.value);
-      t.price = isNaN(v) ? null : v;
+      t.price = isNaN(v) ? null : v; t.note = "Your price";
       const sv = loadToll();
       if (t.price == null) delete sv[t.key]; else sv[t.key] = t.price;
       saveToll(sv); updTollTotal();
@@ -1344,9 +1382,15 @@ async function findTolls(route) {
     });
     groups.sort((a, b) => routeIdx(a) - routeIdx(b));
     const sv = loadToll();
-    tolls = groups.map(g => {
+    const auto = tollAutoPrices(groups);
+    tolls = groups.map((g, i) => {
       const key = (g.name || "toll") + "@" + g.lat.toFixed(3) + "," + g.lng.toFixed(3);
-      return { key, name: g.name, price: sv[key] != null ? sv[key] : g.def };
+      const a = auto[i];
+      let price = sv[key] != null ? sv[key] : g.def, note = sv[key] != null ? "Your price" : "";
+      if (price == null && a && a.price != null) { price = a.price; note = a.note; }
+      else if (price == null && a) note = a.note;
+      if (document.getElementById("moto").checked) { price = 0; note = "Motorcycle: free"; }
+      return { key, name: g.name, price, note };
     });
     renderTolls();
     document.getElementById("info").textContent +=
